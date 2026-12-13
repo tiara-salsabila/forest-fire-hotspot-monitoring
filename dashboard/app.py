@@ -398,11 +398,11 @@ html, body, [class*="css"] {
     background: #F0F5F0;
     border: 1px solid #DCE7DE;
     border-radius: 12px;
-    padding: 0.8rem 0.95rem;
+    padding: 1.4rem 1.3rem;
     color: #30493A;
     font-size: 0.87rem;
-    line-height: 1.55;
-    margin-bottom: 0;
+    line-height: 1.65;
+    margin-bottom: 1rem;
 }
 
 .st-key-sidebar_brand {
