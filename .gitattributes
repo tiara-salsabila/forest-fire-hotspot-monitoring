@@ -1,0 +1,2 @@
+data/raw/kawasan_hutan.geojson filter=lfs diff=lfs merge=lfs -text
+data/processed/kawasan_hutan_analisis.geojson filter=lfs diff=lfs merge=lfs -text

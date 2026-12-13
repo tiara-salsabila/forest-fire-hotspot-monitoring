@@ -41,22 +41,41 @@ The analysis will use geospatial data processing and visualization techniques to
 
 ## Project Status
 
-**Currently in development.**
+**Dashboard implementation completed for geospatial assignment.**
 
-Data collection, validation, spatial analysis, and dashboard development will be documented as the project progresses.
+The project includes data cleaning, CRS validation, spatial join, 1 km buffer analysis,
+temporal aggregation, five Plotly visualizations, and an interactive Streamlit dashboard.
 
 ## Data Sources
 
-Potential data sources include:
+- **Satellite hotspots:** NASA FIRMS / VIIRS SNPP, 2025 dataset in
+  `data/raw/viirs-snpp_2025_Indonesia.csv`
+  ([NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/)).
+- **Forest areas:** `data/raw/kawasan_hutan.geojson`, metadata layer
+  `PNTPNKWSNHUTAN_AR_50K`. The supplied file does not record its publishing
+  agency, original download URL, or access date. Confirm the original catalogue
+  attribution through [Geoportal Indonesia](https://tanahair.indonesia.go.id/)
+  before external publication.
 
-- NASA FIRMS — satellite-detected active fire data.
-- Indonesian Ministry of Forestry SIGAP — forestry-related geospatial information.
+The hotspot CSV also does not retain its original download URL or retrieval
+date. Record those details when reproducing or refreshing the dataset.
 
-Data availability, coverage, and suitability will be validated before analysis.
+## Reproduce the analysis
+
+```bash
+pip install -r requirements.txt
+python scripts/analyze_hotspots.py
+python -m streamlit run dashboard/app.py
+```
+
+The script exports cleaned and spatially analyzed data to `data/processed/`,
+and standalone Plotly visualizations to `output/`.
 
 ## Important Note
 
 Satellite-detected hotspots represent thermal anomalies and should not automatically be interpreted as confirmed forest fires.
+
+The dashboard analyzes historical 2025 observations; it is not a real-time monitoring or emergency-alert service. The app must be separately deployed before it is accessible to the public.
 
 ## Academic Project
 
