@@ -15,7 +15,7 @@ import streamlit as st
 
 st.set_page_config(
     page_title="Pantau Titik Panas Indonesia",
-    page_icon="🌲",
+    page_icon="ÃƒÂ°Ã…Â¸Ã…â€™Ã‚Â²",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -448,7 +448,64 @@ section[data-testid="stSidebar"] [style*="col-resize"] {
     pointer-events: none !important;
 }
 
+/* Kurangi spacing pada multiselect tags */
+[data-baseweb="tag"] {
+    margin: 2px 4px 2px 0 !important;
+    padding: 4px 8px !important;
+}
+
+/* Styling multiselect container - hilangkan space bawah */
+[data-baseweb="select"] > div {
+    min-height: 2.5rem !important;
+    padding-bottom: 0 !important;
+}
+
+[data-baseweb="select"] [data-baseweb="input"] {
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
+}
+
+/* Kurangi space di container multiselect */
+div[data-baseweb="select"] > div:first-child {
+    padding: 6px 8px 2px 8px !important;
+}
+
+/* Hilangkan spacing extra setelah tags */
+div[data-baseweb="select"] > div > div:first-child {
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+}
+
 </style>
+
+<script>
+// Translasi UI ke Bahasa Indonesia
+(function() {
+    function translate() {
+        document.querySelectorAll('span, button, div, label').forEach(el => {
+            const text = el.textContent.trim();
+            if (text === 'Select all') el.textContent = 'Pilih semua';
+            if (text === 'Clear all') el.textContent = 'Hapus semua';
+            
+            // Untuk innerText juga
+            if (el.innerText === 'Select all') el.innerText = 'Pilih semua';
+            if (el.innerText === 'Clear all') el.innerText = 'Hapus semua';
+        });
+    }
+    
+    // Eksekusi berulang
+    setInterval(translate, 100);
+    
+    // Observer untuk perubahan DOM
+    new MutationObserver(translate).observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: false
+    });
+})();
+</script>
+
 """)
 
 
@@ -607,7 +664,7 @@ def load_all_datasets():
         area_catalog["label"] = area_catalog["nama_tampil"]
         area_catalog.loc[has_province, "label"] = (
             area_catalog.loc[has_province, "nama_tampil"]
-            + " — "
+            + " ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â "
             + area_catalog.loc[has_province, "provinsi"]
         )
         unnamed = ~known_names
@@ -780,7 +837,7 @@ with st.sidebar:
     with st.container(key="sidebar_brand"):
         st.markdown(
             "<div class='sidebar-brand-mark'>PEMANTAUAN NASIONAL</div>"
-            "<div class='sidebar-brand-title'>Titik Panas Indonesia · 2025</div>"
+            "<div class='sidebar-brand-title'>Titik Panas Indonesia Ãƒâ€šÃ‚Â· 2025</div>"
             "<div class='sidebar-brand-sub'>Pantau sebaran titik panas dan kawasan hutan untuk masyarakat.</div>",
             unsafe_allow_html=True,
         )
@@ -823,7 +880,7 @@ except (OSError, ValueError, KeyError, pd.errors.ParserError) as error:
 data_min_date = observation_dates.min().date()
 data_max_date = observation_dates.max().date()
 period_slot.caption(
-    f"Cakupan: Seluruh Indonesia · Periode data: {format_id_date(data_min_date)} – "
+    f"Cakupan: Seluruh Indonesia Ãƒâ€šÃ‚Â· Periode data: {format_id_date(data_min_date)} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ "
     f"{format_id_date(data_max_date)}"
 )
 
@@ -849,9 +906,28 @@ def reset_dashboard_filters() -> None:
     st.session_state["date_mode"] = "Sepanjang tahun 2025"
     st.session_state["province_filter"] = "Semua provinsi"
     st.session_state["area_selection_v2"] = "Semua kawasan hutan"
-    st.session_state["confidence_filter"] = list(present_confidence)
+    st.session_state.pop("confidence_filter", None)
     for key in ("month_filter", "start_date_filter", "end_date_filter"):
         st.session_state.pop(key, None)
+    # Reset dan langsung terapkan filter default ke dashboard
+    st.session_state.pop("filters_applied", None)
+
+
+def save_dashboard_filters() -> None:
+    """Simpan dan terapkan semua filter ke dashboard"""
+    st.session_state["filters_applied"] = {
+        "date_mode": st.session_state.get("date_mode", "Sepanjang tahun 2025"),
+        "province": st.session_state.get("province_filter", "Semua provinsi"),
+        "area": st.session_state.get("area_selection_v2", "Semua kawasan hutan"),
+        "confidence": st.session_state.get("confidence_filter", []),
+        "month": st.session_state.get("month_filter"),
+        "start_date": st.session_state.get("start_date_filter"),
+        "end_date": st.session_state.get("end_date_filter"),
+        # Simpan juga computed values
+        "selected_area_ids": st.session_state.get("_temp_area_ids"),
+        "computed_start_date": st.session_state.get("_temp_start_date"),
+        "computed_end_date": st.session_state.get("_temp_end_date"),
+    }
 
 
 available_provinces = (
@@ -900,7 +976,7 @@ with st.sidebar:
             pd.Timestamp(start_date) + pd.offsets.MonthEnd(0)
         ).date()
         st.caption(
-            f"Periode: {format_id_date(start_date)} – "
+            f"Periode: {format_id_date(start_date)} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ "
             f"{format_id_date(end_date)}"
         )
     elif date_mode == "Pilih tanggal":
@@ -927,13 +1003,13 @@ with st.sidebar:
             st.error("Tanggal mulai tidak boleh melewati tanggal akhir.")
             st.stop()
         st.caption(
-            f"Periode: {format_id_date(start_date)} – "
+            f"Periode: {format_id_date(start_date)} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ "
             f"{format_id_date(end_date)}"
         )
     else:
         start_date, end_date = data_min_date, data_max_date
         st.caption(
-            f"{format_id_date(data_min_date)} – {format_id_date(data_max_date)}"
+            f"{format_id_date(data_min_date)} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ {format_id_date(data_max_date)}"
         )
 
     selected_province = st.selectbox(
@@ -976,46 +1052,83 @@ with st.sidebar:
     else:
         selected_area_ids = area_lookup.get(selected_area_label)
 
-    selected_confidence = st.pills(
+    # Simpan nilai computed untuk digunakan saat simpan filter
+    st.session_state["_temp_area_ids"] = selected_area_ids
+    st.session_state["_temp_start_date"] = start_date
+    st.session_state["_temp_end_date"] = end_date
+
+    selected_confidence = st.multiselect(
         "Tingkat kepastian deteksi",
-        present_confidence,
-        selection_mode="multi",
+        options=present_confidence,
         default=present_confidence,
         key="confidence_filter",
-        width="stretch",
+        placeholder="Pilih tingkat kepastian",
         help=(
             "Menggambarkan seberapa yakin sensor satelit mendeteksi sumber panas, "
             "bukan ukuran besar kecilnya api."
         ),
     )
-    st.button(
-        "Atur ulang pilihan",
-        icon=":material/restart_alt:",
-        width="stretch",
-        on_click=reset_dashboard_filters,
-    )
+    
+    # Tombol aksi filter - kolom kanan lebih lebar agar tidak terpotong
+        # Tombol aksi filter
+    col_save, col_reset = st.columns([1, 1.2], gap="small")
+    with col_save:
+        st.button(
+            "Simpan filter",
+            icon=":material/save:",
+            use_container_width=True,
+            on_click=save_dashboard_filters,
+            type="primary",
+            key="btn_save_filter"
+        )
+    with col_reset:
+        st.button(
+            "Batalkan pilihan",
+            icon=":material/restart_alt:",
+            use_container_width=True,
+            on_click=reset_dashboard_filters,
+            key="btn_reset_filter"
+        )
 
-active_conf = selected_confidence if selected_confidence else []
+
+# Gunakan filter yang sudah disimpan (applied) atau default pada first load
+filters_applied = st.session_state.get("filters_applied")
+
+if filters_applied is None:
+    # First load - gunakan semua data dengan filter default
+    active_conf = present_confidence
+    applied_start_date = data_min_date
+    applied_end_date = data_max_date
+    applied_area_ids = None
+else:
+    # Gunakan filter yang sudah disimpan
+    active_conf = filters_applied.get("confidence", [])
+    if not active_conf:
+        active_conf = present_confidence
+    
+    applied_start_date = filters_applied.get("computed_start_date", data_min_date)
+    applied_end_date = filters_applied.get("computed_end_date", data_max_date)
+    applied_area_ids = filters_applied.get("selected_area_ids")
 
 with st.spinner("Menyiapkan ringkasan data..."):
-    hotspot_source = forest_hotspot if selected_area_ids is not None else hotspot
+    hotspot_source = forest_hotspot if applied_area_ids is not None else hotspot
 
     filtered = filter_hotspots(
         hotspot_source,
-        start_date,
-        end_date,
+        applied_start_date,
+        applied_end_date,
         active_conf,
     )
     forest_filtered = filter_hotspots(
         forest_hotspot,
-        start_date,
-        end_date,
+        applied_start_date,
+        applied_end_date,
         active_conf,
     )
-    if selected_area_ids is not None:
-        filtered = filtered[filtered["area_id"].isin(selected_area_ids)].copy()
+    if applied_area_ids is not None:
+        filtered = filtered[filtered["area_id"].isin(applied_area_ids)].copy()
         forest_filtered = forest_filtered[
-            forest_filtered["area_id"].isin(selected_area_ids)
+            forest_filtered["area_id"].isin(applied_area_ids)
         ].copy()
 
     forest_area_rows = kpi_summary[
@@ -1032,9 +1145,9 @@ with st.spinner("Menyiapkan ringkasan data..."):
     )
     selected_area_km2 = forest_area_km2
     density_hotspot_count = count_unique_hotspots(forest_filtered)
-    if selected_area_ids is not None:
+    if applied_area_ids is not None:
         selected_area_km2 = selected_area_union_km2(
-            tuple(sorted(str(area_id) for area_id in selected_area_ids))
+            tuple(sorted(str(area_id) for area_id in applied_area_ids))
         )
         density_hotspot_count = count_unique_hotspots(filtered)
 
@@ -1054,9 +1167,9 @@ pct_forest = forest_hotspot_count / total_hotspot * 100 if total_hotspot else 0.
 if selected_area_km2 and selected_area_km2 > 0:
     hotspot_per_km2 = density_hotspot_count / selected_area_km2
     density_label = format_id_decimal(hotspot_per_km2, 4)
-    density_sub = "Rata-rata titik panas per km² kawasan hutan"
+    density_sub = "Rata-rata titik panas per kmÃƒâ€šÃ‚Â² kawasan hutan"
 else:
-    density_label = "—"
+    density_label = "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â"
     density_sub = "Data luas wilayah tidak tersedia"
 
 monthly_series = (
@@ -1086,7 +1199,7 @@ download_slot.download_button(
     data=filtered.to_csv(index=False).encode("utf-8-sig"),
     file_name=(
         "titik_panas_indonesia_"
-        f"{start_date:%Y%m%d}_{end_date:%Y%m%d}.csv"
+        f"{applied_start_date:%Y%m%d}_{applied_end_date:%Y%m%d}.csv"
     ),
     mime="text/csv",
     icon=":material/download:",
@@ -1369,8 +1482,8 @@ def render_choropleth(
                     map_style="carto-positron",
                     labels={
                         "jumlah_hotspot": "Jumlah titik panas",
-                        "luas_km2": "Luas kawasan (km²)",
-                        "kepadatan_km2": "Kepadatan (titik/km²)",
+                        "luas_km2": "Luas kawasan (kmÃƒâ€šÃ‚Â²)",
+                        "kepadatan_km2": "Kepadatan (titik/kmÃƒâ€šÃ‚Â²)",
                         "rerata_frp_label": "Rata-rata kekuatan panas",
                     },
                 )
@@ -1428,7 +1541,7 @@ monthly_comparison = (
 )
 if not monthly_comparison.empty:
     all_selected_months = (
-        pd.period_range(start=start_date, end=end_date, freq="M")
+        pd.period_range(start=applied_start_date, end=applied_end_date, freq="M")
         .strftime("%Y-%m")
         .tolist()
     )
@@ -1444,10 +1557,10 @@ if not monthly_comparison.empty:
 choro_col, monthly_col = st.columns(2, gap="medium")
 with choro_col:
     render_choropleth(
-        start_date,
-        end_date,
+        applied_start_date,
+        applied_end_date,
         active_conf,
-        selected_area_ids,
+        applied_area_ids,
     )
 
 with monthly_col:
