@@ -1,66 +1,39 @@
-# Forest Fire Hotspot Monitoring
+# Forest Intelligence Indonesia
 
-**Geospatial Analysis and Interactive Monitoring Dashboard**
+Dashboard interaktif untuk menjelajahi titik panas satelit, pola waktunya, dan
+keterkaitannya dengan kawasan hutan di Indonesia.
 
-A geospatial data analysis project focused on monitoring satellite-detected forest fire hotspots through spatial analysis, temporal patterns, and interactive visualization.
+## Fitur
 
-> This project is developed as part of the Final Examination (UAS) for an Informatics course.
+- Filter periode, tingkat confidence, dan kawasan hutan melalui panel samping.
+- KPI untuk jumlah hotspot, kepadatan hotspot di kawasan hutan, dan confidence
+  tinggi, dihitung dari hotspot unik sesuai filter.
+- Peta sebaran, kepadatan, serta jumlah hotspot per poligon kawasan hutan.
+- Tren bulanan, perbandingan confidence, dan insight yang mengikuti filter.
+- Unduh CSV sesuai filter yang sedang dipilih.
 
-## Project Overview
+## Sumber dan batasan data
 
-Forest fire hotspots can provide important information for understanding the spatial and temporal distribution of thermal anomalies.
-
-This project aims to analyze hotspot distribution in relation to forest areas and present the findings through an interactive geospatial dashboard.
-
-The analysis will use geospatial data processing and visualization techniques to explore hotspot patterns over time.
-
-## Project Objectives
-
-- Identify the spatial distribution of detected hotspots.
-- Analyze hotspot concentration across geographic areas.
-- Examine changes in hotspot occurrence over time.
-- Explore the relationship between hotspot locations and forest areas.
-- Present analytical results through an interactive dashboard.
-
-## Technology Stack
-
-- Python
-- Pandas and NumPy
-- GeoPandas
-- Shapely and PyProj
-- Plotly
-
-## Planned Analysis
-
-- Data cleaning and validation
-- Coordinate reference system (CRS) handling
-- Spatial join and buffer analysis
-- Hotspot density analysis
-- Temporal aggregation
-- Interactive geospatial visualization
-
-## Project Status
-
-**Dashboard implementation completed for geospatial assignment.**
-
-The project includes data cleaning, CRS validation, spatial join, 1 km buffer analysis,
-temporal aggregation, five Plotly visualizations, and an interactive Streamlit dashboard.
-
-## Data Sources
-
-- **Satellite hotspots:** NASA FIRMS / VIIRS SNPP, 2025 dataset in
-  `data/raw/viirs-snpp_2025_Indonesia.csv`
+- Titik panas berasal dari NASA FIRMS, sensor VIIRS pada satelit Suomi-NPP,
+  untuk periode historis 2025
   ([NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/)).
-- **Forest areas:** `data/raw/kawasan_hutan.geojson`, metadata layer
-  `PNTPNKWSNHUTAN_AR_50K`. The supplied file does not record its publishing
-  agency, original download URL, or access date. Confirm the original catalogue
-  attribution through [Geoportal Indonesia](https://tanahair.indonesia.go.id/)
-  before external publication.
+- Layer kawasan hutan tersedia di `data/raw/kawasan_hutan.geojson` dan disebut
+  bersumber dari Badan Informasi Geospasial (BIG) dalam keterangan proyek.
+  Metadata berkas tidak mencatat tautan katalog maupun tanggal pembaruan;
+  atribusi perlu diverifikasi sebelum publikasi luas.
+- Titik panas menunjukkan anomali termal, bukan konfirmasi kebakaran. Cakupan
+  awan/asap, waktu lintasan, resolusi sensor, dan sumber panas non-kebakaran
+  dapat memengaruhi hasil.
+- Data bersifat historis, bukan pemantauan langsung atau layanan peringatan
+  darurat.
+- Batas kawasan tidak menyediakan nama provinsi; filter wilayah memakai nama
+  kawasan (`nkws`) dan kode provinsi yang tercantum pada layer.
+- Buffer 1 km pada hasil olahan menggunakan EPSG:3857. Karena distorsi jarak
+  proyeksi ini berubah menurut lintang, hasil buffer bersifat indikatif dan
+  perlu dihitung ulang dengan proyeksi lokal yang sesuai untuk analisis jarak
+  presisi.
 
-The hotspot CSV also does not retain its original download URL or retrieval
-date. Record those details when reproducing or refreshing the dataset.
-
-## Reproduce the analysis
+## Menjalankan secara lokal
 
 ```bash
 pip install -r requirements.txt
@@ -68,17 +41,10 @@ python scripts/analyze_hotspots.py
 python -m streamlit run dashboard/app.py
 ```
 
-The script exports cleaned and spatially analyzed data to `data/processed/`,
-and standalone Plotly visualizations to `output/`.
+Pipeline menyimpan hasil olahan di `data/processed/`. Pastikan atribusi dan
+tanggal pembaruan setiap sumber data tercatat saat dataset diganti atau
+diperbarui.
 
-## Important Note
-
-Satellite-detected hotspots represent thermal anomalies and should not automatically be interpreted as confirmed forest fires.
-
-The dashboard analyzes historical 2025 observations; it is not a real-time monitoring or emergency-alert service. The app must be separately deployed before it is accessible to the public.
-
-## Academic Project
-
-Developed by **Tiara Salsabila**  
-Informatics Undergraduate  
-Final Examination (UAS) Project — 2026
+Berkas sumber berukuran besar tidak disertakan di Git. Untuk deployment,
+sediakan dataset di penyimpanan server yang aman dan pastikan pipeline
+menghasilkan layer peta ringkas sebelum aplikasi dijalankan.

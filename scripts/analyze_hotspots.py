@@ -18,9 +18,10 @@ for directory in (PROCESSED_DIR, OUTPUT_DIR, REPORT_DIR):
 
 
 hotspot_raw = pd.read_csv(RAW_DIR / "viirs-snpp_2025_Indonesia.csv")
-try:
-    forest = gpd.read_file(RAW_DIR / "kawasan_hutan.geojson")
-except Exception:
+raw_forest_path = RAW_DIR / "kawasan_hutan.geojson"
+if raw_forest_path.is_file():
+    forest = gpd.read_file(raw_forest_path)
+else:
     forest = gpd.read_file(PROCESSED_DIR / "kawasan_hutan_analisis.geojson")
 
 for column in ("latitude", "longitude"):
@@ -42,7 +43,7 @@ hotspot_raw["frp"] = pd.to_numeric(hotspot_raw["frp"], errors="coerce")
 
 confidence = hotspot_raw["confidence"].astype(str).str.strip().str.lower()
 hotspot_raw["confidence_kategori"] = confidence.map(
-    {"h": "Tinggi", "n": "Nominal", "l": "Rendah"}
+    {"h": "Tinggi", "n": "Normal", "l": "Rendah"}
 ).fillna("Rendah")
 
 if forest.crs is None:
@@ -54,6 +55,13 @@ hotspot_gdf = gpd.GeoDataFrame(
     crs="EPSG:4326",
 )
 forest = forest.to_crs(hotspot_gdf.crs)
+forest.geometry = forest.geometry.make_valid()
+if "objectid" not in forest.columns:
+    raise ValueError("Kolom objectid tidak ditemukan pada layer kawasan hutan.")
+forest["objectid"] = pd.to_numeric(
+    forest["objectid"],
+    errors="coerce",
+).astype("Int64")
 
 forest_columns = [
     column
@@ -63,65 +71,44 @@ forest_columns = [
 forest_columns.append("geometry")
 
 forest_hotspot_path = PROCESSED_DIR / "hotspot_dalam_hutan.csv"
-if forest_hotspot_path.exists():
-    forest_points = pd.read_csv(forest_hotspot_path)
-    forest_points_gdf = gpd.GeoDataFrame(
-        forest_points,
-        geometry=gpd.points_from_xy(
-            forest_points["longitude"], forest_points["latitude"]
-        ),
-        crs="EPSG:4326",
-    )
-else:
-    forest_join = gpd.sjoin(
-        hotspot_gdf,
-        forest[forest_columns],
-        how="left",
-        predicate="within",
-    )
-    forest_points = forest_join[forest_join["index_right"].notna()].copy()
-    forest_points["hotspot_id"] = forest_points.index
-    forest_points = forest_points.drop(columns=["index_right"])
-    forest_points_gdf = gpd.GeoDataFrame(
-        forest_points,
-        geometry="geometry",
-        crs="EPSG:4326",
-    )
-
-kpi_cache_path = PROCESSED_DIR / "ringkasan_kpi.csv"
-buffer_count = 0
-forest_area_km2 = 0
-if kpi_cache_path.exists():
-    kpi_cache = pd.read_csv(kpi_cache_path)
-    buffer_row = kpi_cache[
-        kpi_cache["indikator"].str.contains("buffer 1 km", case=False, na=False)
-    ]
-    if not buffer_row.empty:
-        buffer_count = int(buffer_row.iloc[0]["nilai"])
-    area_row = kpi_cache[
-        kpi_cache["indikator"].str.contains("Luas kawasan hutan", case=False, na=False)
-    ]
-    if not area_row.empty:
-        forest_area_km2 = float(area_row.iloc[0]["nilai"])
-if not forest_area_km2:
-    forest_metric = forest.to_crs("EPSG:3857")
-    forest_area_km2 = float(forest_metric.geometry.union_all().area / 1_000_000)
+forest_join = gpd.sjoin(
+    hotspot_gdf,
+    forest[forest_columns],
+    how="left",
+    predicate="within",
+)
+forest_points = forest_join[forest_join["index_right"].notna()].copy()
+forest_points["hotspot_id"] = forest_points.index
+forest_points = forest_points.drop(columns=["index_right"])
 
 if "hotspot_id" not in forest_points.columns:
     forest_points["hotspot_id"] = forest_points.index
+forest_points = (
+    forest_points.sort_values(["hotspot_id", "objectid"])
+    .drop_duplicates(subset="hotspot_id")
+    .copy()
+)
+forest_points["objectid"] = pd.to_numeric(
+    forest_points["objectid"], errors="coerce"
+).astype("Int64")
 
 hotspot_clean = hotspot_raw.copy()
 hotspot_clean["hotspot_id"] = hotspot_clean.index
 
-processed_hotspot_path = PROCESSED_DIR / "hotspot_bersih.csv"
-if processed_hotspot_path.exists():
-    processed_hotspot = pd.read_csv(processed_hotspot_path)
-    if "confidence_kategori" in processed_hotspot.columns:
-        hotspot_clean["confidence_kategori"] = processed_hotspot["confidence_kategori"].to_numpy()
-
-hotspot_clean["dalam_buffer_1km"] = False
 hotspot_clean["dalam_kawasan_hutan"] = hotspot_clean["hotspot_id"].isin(
     set(forest_points["hotspot_id"])
+)
+
+forest_metric = forest.to_crs("EPSG:3857")
+hotspot_metric = hotspot_gdf.to_crs("EPSG:3857")
+buffer_matches = forest_metric.sindex.query(
+    hotspot_metric.geometry,
+    predicate="dwithin",
+    distance=1000,
+)
+buffer_hotspot_ids = set(hotspot_metric.index[buffer_matches[0]])
+hotspot_clean["dalam_buffer_1km"] = hotspot_clean["hotspot_id"].isin(
+    buffer_hotspot_ids
 )
 
 daily = (
@@ -142,34 +129,66 @@ forest_points.drop(
 daily.to_csv(PROCESSED_DIR / "hotspot_harian.csv", index=False)
 monthly.to_csv(PROCESSED_DIR / "hotspot_bulanan.csv", index=False)
 
-province_field = "kode_prov" if "kode_prov" in forest.columns else "namobj"
-province_counts = (
-    forest_points_gdf.groupby(province_field, dropna=False)
+forest_area_equal_area = forest.to_crs("ESRI:54009")
+forest_area_equal_area.geometry = forest_area_equal_area.geometry.make_valid()
+forest["luas_km2"] = forest_area_equal_area.geometry.area / 1_000_000
+forest_area_km2 = float(
+    forest_area_equal_area.geometry.union_all().area / 1_000_000
+)
+
+polygon_counts = (
+    forest_points.groupby("objectid", dropna=False)
     .size()
     .rename("jumlah_hotspot")
     .reset_index()
 )
 
-province_geometry = gpd.read_file(PROCESSED_DIR / "kawasan_hutan_analisis.geojson")
-choropleth = province_geometry.drop(columns="geometry").copy()
+choropleth = forest.drop(columns="geometry").copy()
 choropleth = choropleth.merge(
-    province_counts,
-    on=province_field,
+    polygon_counts,
+    on="objectid",
     how="left",
-    suffixes=("", "_refresh"),
 )
-choropleth["jumlah_hotspot"] = choropleth[
-    "jumlah_hotspot_refresh"
-    if "jumlah_hotspot_refresh" in choropleth.columns
-    else "jumlah_hotspot"
-].fillna(0)
-choropleth = choropleth.drop(
-    columns=[column for column in ("jumlah_hotspot_refresh",) if column in choropleth.columns]
-)
+choropleth["jumlah_hotspot"] = choropleth["jumlah_hotspot"].fillna(0)
 choropleth.to_csv(PROCESSED_DIR / "hasil_analisis.csv", index=False)
 
+dashboard_areas = forest.merge(
+    polygon_counts,
+    on="objectid",
+    how="left",
+)
+dashboard_areas["jumlah_hotspot"] = dashboard_areas["jumlah_hotspot"].fillna(0)
+dashboard_areas["area_id"] = dashboard_areas["objectid"].astype("string")
+dashboard_areas = dashboard_areas[
+    [
+        column
+        for column in (
+            "objectid",
+            "area_id",
+            "nkws",
+            "namobj",
+            "kode_prov",
+            "luas_km2",
+            "jumlah_hotspot",
+            "geometry",
+        )
+        if column in dashboard_areas.columns
+    ]
+]
+dashboard_areas = dashboard_areas.to_crs("EPSG:3857")
+dashboard_areas.geometry = dashboard_areas.geometry.simplify(
+    250,
+    preserve_topology=True,
+)
+dashboard_areas = dashboard_areas.to_crs("EPSG:4326")
+dashboard_areas.to_file(
+    PROCESSED_DIR / "kawasan_hutan_dashboard.geojson",
+    driver="GeoJSON",
+    index=False,
+)
+
 total_hotspot = len(hotspot_clean)
-forest_hotspot_count = len(forest_points_gdf)
+forest_hotspot_count = len(forest_points)
 high_confidence_count = int(
     (hotspot_clean["confidence_kategori"] == "Tinggi").sum()
 )
@@ -215,7 +234,7 @@ fig1 = px.scatter_map(
     size_max=12,
     hover_data=["acq_date", "frp", "confidence_kategori"],
     title="Distribusi Hotspot Indonesia",
-    color_discrete_map={"Tinggi": "#d7301f", "Nominal": "#fc8d59", "Rendah": "#fdae6b"},
+    color_discrete_map={"Tinggi": "#d7301f", "Normal": "#fc8d59", "Rendah": "#fdae6b"},
     zoom=3,
     center=center,
     map_style=map_style,
@@ -233,15 +252,15 @@ fig2 = px.density_map(
     map_style=map_style,
 )
 
-geojson = json.loads(province_geometry.to_crs("EPSG:4326").to_json())
+geojson = json.loads(dashboard_areas.to_json())
 fig3 = px.choropleth_map(
-    province_geometry,
+    dashboard_areas,
     geojson=geojson,
-    locations=province_field,
-    featureidkey=f"properties.{province_field}",
+    locations="area_id",
+    featureidkey="properties.area_id",
     color="jumlah_hotspot",
-    hover_name=province_field,
-    hover_data=["jumlah_hotspot"],
+    hover_name="nkws",
+    hover_data=["jumlah_hotspot", "luas_km2"],
     title="Choropleth Jumlah Hotspot Kawasan Hutan",
     color_continuous_scale="YlOrRd",
     zoom=3,
@@ -286,9 +305,11 @@ REPORT_DIR.joinpath("laporan_ringkas.md").write_text(
             "## Metodologi",
             f"- Titik divalidasi dan dibangun sebagai GeoDataFrame ber-CRS EPSG:4326.",
             f"- Hasil cleaning: {total_hotspot:,} titik.",
-            "- Titik yang berada dalam polygon hutan ditentukan dengan spatial join `within`.",
-            "- Jangkauan buffer 1 km dihitung pada CRS proyeksi EPSG:3857.",
-            "- Kepadatan dihitung sebagai jumlah hotspot dibagi luas kawasan hutan.",
+            "- Spatial join `within` menghubungkan setiap titik dengan polygon kawasan hutan.",
+            "- Buffer 1 km dibuat di sekitar polygon hutan pada CRS metrik EPSG:3857; titik di dalam atau dekat polygon dihitung satu kali.",
+            "- Luas gabungan polygon dihitung pada proyeksi equal-area ESRI:54009.",
+            "- Kepadatan dihitung sebagai hotspot di dalam hutan dibagi luas gabungan kawasan hutan.",
+            "- Choropleth mengagregasi jumlah titik per `objectid` polygon, bukan per provinsi.",
             "",
             "## Hasil utama",
             f"- Total hotspot: {total_hotspot:,}.",
@@ -299,8 +320,8 @@ REPORT_DIR.joinpath("laporan_ringkas.md").write_text(
             "",
             "## Insight",
             "1. Pola temporal perlu dibaca bersama jumlah titik pengamatan dan kondisi awan.",
-            "2. Hotspot di kawasan hutan tidak otomatis berarti seluruh luas hutan terbakar.",
-            "3. Confidence tinggi merupakan indikator kepastian deteksi, bukan skala kerusakan.",
+            "2. Hotspot di dalam atau dekat kawasan hutan memerlukan verifikasi; bukan bukti kebakaran.",
+            "3. Confidence tinggi merupakan indikator keyakinan deteksi, bukan ukuran kerusakan.",
             "4. Buffer 1 km adalah jarak lurus, bukan estimasi waktu atau luas dampak.",
             "5. Kepadatan perlu dipisahkan dari jumlah absolut saat membandingkan wilayah.",
             "",

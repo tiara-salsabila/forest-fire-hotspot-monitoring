@@ -1,43 +1,36 @@
 # Laporan Ringkas - Forest Fire Hotspot Monitoring
 
 ## Data dan sumber
-
-- Hotspot: NASA FIRMS / VIIRS SNPP tahun 2025, file `data/raw/viirs-snpp_2025_Indonesia.csv`
-  ([NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/)).
-- Kawasan hutan: `data/raw/kawasan_hutan.geojson`, metadata layer
-  `PNTPNKWSNHUTAN_AR_50K`; instansi penerbit, URL unduh, dan tanggal akses
-  belum tercatat pada file.
-- Hotspot merupakan anomali termal satelit, bukan bukti kebakaran terkonfirmasi.
+- NASA FIRMS / VIIRS SNPP: hotspot satelit Indonesia tahun 2025.
+- Lapisan kawasan hutan: dataset GeoJSON lokal.
+- Data ini berupa anomali termal, bukan bukti kebakaran terkonfirmasi.
 
 ## Metodologi
-
-- Koordinat latitude dan longitude divalidasi serta dibangun sebagai GeoDataFrame dengan CRS EPSG:4326.
-- Titik hotspot di dalam kawasan hutan ditentukan melalui spatial join berdasarkan geometri polygon.
-- Analisis buffer 1 km menggunakan pendekatan jarak lurus pada CRS metrik.
-- Kepadatan dihitung sebagai jumlah hotspot dibagi luas kawasan hutan.
-- Visualisasi disusun menggunakan Plotly dan dashboard Streamlit.
+- Titik divalidasi dan dibangun sebagai GeoDataFrame ber-CRS EPSG:4326.
+- Hasil cleaning: 96,056 titik.
+- Spatial join `within` menghubungkan setiap titik dengan polygon kawasan hutan.
+- Buffer 1 km dibuat di sekitar polygon hutan pada CRS metrik EPSG:3857; titik di dalam atau dekat polygon dihitung satu kali.
+- Luas gabungan polygon dihitung pada proyeksi equal-area ESRI:54009.
+- Kepadatan dihitung sebagai hotspot di dalam hutan dibagi luas gabungan kawasan hutan.
+- Choropleth mengagregasi jumlah titik per `objectid` polygon, bukan per provinsi.
 
 ## Hasil utama
+- Total hotspot: 96,056.
+- Hotspot dalam kawasan hutan: 29,931.
+- Hotspot confidence tinggi: 2,557.
+- Hotspot dalam buffer 1 km: 39,783.
+- Luas kawasan hutan: 977,674.53 km2.
 
-- Dataset terdiri atas 96.056 titik hotspot yang telah dibersihkan.
-- Terdapat 29.931 titik dalam kawasan hutan.
-- Terdapat 2.557 titik dengan confidence tinggi.
-- Terdapat 39.938 titik dalam jangkauan buffer 1 km.
-- Luas kawasan hutan yang digunakan sebagai denominator adalah 971.187,47 km2.
-
-## Minimal lima insight
-
-1. Distribusi hotspot tidak seragam dan memiliki konsentrasi musiman.
-2. Sebagian besar pola peningkatan dan penurunan perlu dibaca bersamaan dengan tren bulanan.
-3. Hotspot dalam kawasan hutan tidak otomatis berarti luas hutan yang terbakar.
-4. Confidence tinggi merupakan indikator kepastian deteksi, bukan ukuran kerusakan.
-5. Kepadatan hotspot memberi konteks yang berbeda dari jumlah absolut saat membandingkan wilayah.
+## Insight
+1. Pola temporal perlu dibaca bersama jumlah titik pengamatan dan kondisi awan.
+2. Hotspot di dalam atau dekat kawasan hutan memerlukan verifikasi; bukan bukti kebakaran.
+3. Confidence tinggi merupakan indikator keyakinan deteksi, bukan ukuran kerusakan.
+4. Buffer 1 km adalah jarak lurus, bukan estimasi waktu atau luas dampak.
+5. Kepadatan perlu dipisahkan dari jumlah absolut saat membandingkan wilayah.
 
 ## Potensi bias
-
-- Cakupan awan, resolusi sensor, waktu observasi, dan fase orbit dapat memengaruhi deteksi.
-- Denominator luas atau wilayah dapat memengaruhi perbandingan kepadatan dan harus dipastikan konsisten.
+- Tidak tersedianya variabel penduduk atau denominator wilayah seragam dapat memengaruhi perbandingan.
+- Cakupan satelit, resolusi spasial, awan, dan hari malam dapat melewatkan atau mendeteksi anomali.
 
 ## Rekomendasi
-
-Gabungkan hasil ini dengan data BMKG, laporan lapangan, dan citra optik sebelum menyatakan status kebakaran. Prioritaskan verifikasi lapangan pada wilayah dengan confidence tinggi dan konsentrasi temporal yang meningkat.
+Gabungkan hasil ini dengan rekaman BMKG, laporan lapangan, dan citra optik sebelum penetapan status kebakaran.
