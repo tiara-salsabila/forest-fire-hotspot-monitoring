@@ -1,4 +1,4 @@
-from datetime import date
+﻿from datetime import date
 from pathlib import Path
 import json
 import re
@@ -15,7 +15,7 @@ import streamlit as st
 
 st.set_page_config(
     page_title="Pantau Titik Panas Indonesia",
-    page_icon="ÃƒÂ°Ã…Â¸Ã…â€™Ã‚Â²",
+    page_icon="🔥",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -664,7 +664,7 @@ def load_all_datasets():
         area_catalog["label"] = area_catalog["nama_tampil"]
         area_catalog.loc[has_province, "label"] = (
             area_catalog.loc[has_province, "nama_tampil"]
-            + " ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â "
+            + " — "
             + area_catalog.loc[has_province, "provinsi"]
         )
         unnamed = ~known_names
@@ -837,7 +837,7 @@ with st.sidebar:
     with st.container(key="sidebar_brand"):
         st.markdown(
             "<div class='sidebar-brand-mark'>PEMANTAUAN NASIONAL</div>"
-            "<div class='sidebar-brand-title'>Titik Panas Indonesia Ãƒâ€šÃ‚Â· 2025</div>"
+            "<div class='sidebar-brand-title'>Titik Panas Indonesia · 2025</div>"
             "<div class='sidebar-brand-sub'>Pantau sebaran titik panas dan kawasan hutan untuk masyarakat.</div>",
             unsafe_allow_html=True,
         )
@@ -880,7 +880,7 @@ except (OSError, ValueError, KeyError, pd.errors.ParserError) as error:
 data_min_date = observation_dates.min().date()
 data_max_date = observation_dates.max().date()
 period_slot.caption(
-    f"Cakupan: Seluruh Indonesia Ãƒâ€šÃ‚Â· Periode data: {format_id_date(data_min_date)} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ "
+    f"Cakupan: Seluruh Indonesia · Periode data: {format_id_date(data_min_date)} — "
     f"{format_id_date(data_max_date)}"
 )
 
@@ -976,7 +976,7 @@ with st.sidebar:
             pd.Timestamp(start_date) + pd.offsets.MonthEnd(0)
         ).date()
         st.caption(
-            f"Periode: {format_id_date(start_date)} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ "
+            f"Periode: {format_id_date(start_date)} — "
             f"{format_id_date(end_date)}"
         )
     elif date_mode == "Pilih tanggal":
@@ -1003,13 +1003,13 @@ with st.sidebar:
             st.error("Tanggal mulai tidak boleh melewati tanggal akhir.")
             st.stop()
         st.caption(
-            f"Periode: {format_id_date(start_date)} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ "
+            f"Periode: {format_id_date(start_date)} — "
             f"{format_id_date(end_date)}"
         )
     else:
         start_date, end_date = data_min_date, data_max_date
         st.caption(
-            f"{format_id_date(data_min_date)} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ {format_id_date(data_max_date)}"
+            f"{format_id_date(data_min_date)} — {format_id_date(data_max_date)}"
         )
 
     selected_province = st.selectbox(
@@ -1069,8 +1069,8 @@ with st.sidebar:
         ),
     )
     
-    # Tombol aksi filter - kolom kanan lebih lebar agar tidak terpotong
-        # Tombol aksi filter
+    # Tombol aksi filter
+    st.divider()
     col_save, col_reset = st.columns([1, 1.2], gap="small")
     with col_save:
         st.button(
@@ -1167,9 +1167,9 @@ pct_forest = forest_hotspot_count / total_hotspot * 100 if total_hotspot else 0.
 if selected_area_km2 and selected_area_km2 > 0:
     hotspot_per_km2 = density_hotspot_count / selected_area_km2
     density_label = format_id_decimal(hotspot_per_km2, 4)
-    density_sub = "Rata-rata titik panas per kmÃƒâ€šÃ‚Â² kawasan hutan"
+    density_sub = "Rata-rata titik panas per km² kawasan hutan"
 else:
-    density_label = "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â"
+    density_label = "—"
     density_sub = "Data luas wilayah tidak tersedia"
 
 monthly_series = (
@@ -1482,8 +1482,8 @@ def render_choropleth(
                     map_style="carto-positron",
                     labels={
                         "jumlah_hotspot": "Jumlah titik panas",
-                        "luas_km2": "Luas kawasan (kmÃƒâ€šÃ‚Â²)",
-                        "kepadatan_km2": "Kepadatan (titik/kmÃƒâ€šÃ‚Â²)",
+                        "luas_km2": "Luas kawasan (km²)",
+                        "kepadatan_km2": "Kepadatan (titik/km²)",
                         "rerata_frp_label": "Rata-rata kekuatan panas",
                     },
                 )
